@@ -31,7 +31,7 @@ interface Snapshot { items: InboxItem[]; manifest: Manifest }
 interface Toast { text: string; undo?: boolean; key: number }
 
 const isMod = (e: KeyboardEvent | React.PointerEvent) => e.ctrlKey || e.metaKey;
-const SCREEN_NAME: Record<View['kind'], string> = { inbox: '검수함', step: '단계 편집', safety: '안전 확인·ZIP 내보내기' };
+const SCREEN_NAME: Record<View['kind'], string> = { inbox: '검수함', step: '단계 편집', safety: '안전 확인·내보내기' };
 
 function App() {
   const project = useProject();
@@ -424,9 +424,10 @@ function App() {
           <button
             onClick={() => setView({ kind: 'safety' })}
             disabled={!hydrated || manifest.steps.length === 0}
+            title="안전 확인 뒤 학생용 실습을 한 파일(HTML) 또는 웹사이트용 ZIP으로 내보냅니다"
             className="bg-blue-600 text-white px-4 py-1.5 rounded-md font-medium hover:bg-blue-700 transition text-sm disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            ZIP 내보내기
+            내보내기
           </button>
         </div>
       </header>

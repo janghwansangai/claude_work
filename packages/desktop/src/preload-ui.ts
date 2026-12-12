@@ -2,7 +2,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 const RECEIVE = new Set(['cap:start', 'cap:pin', 'cap:now', 'toolbar:state']);
-const SEND = new Set(['ui:reply', 'toolbar:pause', 'toolbar:stop']);
+const SEND = new Set(['ui:reply', 'toolbar:pause', 'toolbar:stop', 'toolbar:shot']);
 
 contextBridge.exposeInMainWorld('walksimUI', {
   platform: process.platform,

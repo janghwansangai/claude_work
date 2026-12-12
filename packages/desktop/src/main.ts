@@ -287,7 +287,7 @@ function invokeRenderer<T>(win: BrowserWindow, channel: string, args: unknown, t
 
 // ---------- 녹화 도구 막대 ----------
 function createToolbar(display: Display, region: RectDip): BrowserWindow {
-  const w = 520, h = 52;
+  const w = 620, h = 52;
   const wa = display.workArea;
   const above = region.y - wa.y >= h + 8;
   const x = Math.round(Math.min(Math.max(wa.x + 8, region.x + region.width / 2 - w / 2), wa.x + wa.width - w - 8));
@@ -451,6 +451,7 @@ async function startRecording(): Promise<{ ok: boolean; error?: string }> {
     };
     uia.start();
     loadHook().uIOhook.start();
+    globalShortcut.register('CommandOrControl+Shift+F7', manualCapture);
     globalShortcut.register('CommandOrControl+Shift+F8', togglePause);
     globalShortcut.register('CommandOrControl+Shift+F9', () => { void stopRecording(); });
     toolbar.webContents.once('did-finish-load', broadcastState);
@@ -463,6 +464,23 @@ async function startRecording(): Promise<{ ok: boolean; error?: string }> {
     editorWin?.restore();
     return { ok: false, error: (err as Error).message };
   }
+}
+
+// 수동 캡처: 클릭 없이 보여 줄 화면(팝업·완료 화면·안내문)을 지금 한 장면으로 보낸다.
+// 앞서 기록 중인 동작이 먼저 처리되도록 같은 순서 줄(chain)에 넣는다.
+function manualCapture() {
+  const r = rec;
+  if (!r || r.paused) return;
+  r.chain = r.chain.then(async () => {
+    const image = await invokeRenderer<string | null>(r.capture, 'cap:now', {}).catch(() => null);
+    if (!image || rec !== r) return;
+    r.count++;
+    deliver({
+      image, rect: null, viewport: { width: Math.round(r.region.width), height: Math.round(r.region.height), dpr: r.display.scaleFactor },
+      target: null, suggestedMasks: [], action: { kind: 'show' }, source: 'desktop', timestamp: Date.now(),
+    });
+    broadcastState();
+  }).catch(err => console.error('수동 캡처 실패', err));
 }
 
 function togglePause() {
@@ -717,6 +735,7 @@ function registerIpc() {
   ipcMain.handle('rec:stop', async e => { if (e.sender === editorWin?.webContents) await stopRecording(); });
   ipcMain.on('toolbar:pause', e => { if (rec && e.sender === rec.toolbar.webContents) togglePause(); });
   ipcMain.on('toolbar:stop', e => { if (rec && e.sender === rec.toolbar.webContents) void stopRecording(); });
+  ipcMain.on('toolbar:shot', e => { if (rec && e.sender === rec.toolbar.webContents) manualCapture(); });
   registerSplitIpc();
 }
 

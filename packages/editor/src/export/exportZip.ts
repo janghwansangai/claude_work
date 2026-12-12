@@ -107,6 +107,88 @@ export async function buildLessonZip(manifest: Manifest, getImage: (assetId: str
   return new Blob([zipped as BlobPart], { type: 'application/zip' });
 }
 
+/**
+ * 한 파일(HTML)로 내보내기: 플레이어 코드·스타일·검수된 manifest·가림 완료 이미지를 HTML 한 파일에 담는다.
+ * 더블클릭(file://)으로 열리고 메일·학교 클라우드·LMS 첨부로 나눠 줄 수 있다. 외부로 아무것도 요청하지 않는다.
+ * 인라인 스크립트는 해시로만 허용(CSP)해서, 파일 안의 다른 글자가 코드로 실행되지 않게 한다.
+ */
+export async function buildLessonHtml(manifest: Manifest, getImage: (assetId: string) => Blob | undefined): Promise<Blob> {
+  const files = await fetchPlayerFiles();
+  const index = new TextDecoder().decode(files['index.html']);
+  const jsPath = /<script[^>]+src="\.\/([^"]+\.js)"/.exec(index)?.[1];
+  const cssPaths = [...index.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="\.\/([^"]+\.css)"/g)].map(m => m[1]);
+  if (!jsPath || !files[jsPath]) throw new Error('플레이어 파일 구성이 예상과 다릅니다. 프로그램을 다시 설치해 주세요.');
+  const text = (path: string) => new TextDecoder().decode(files[path]);
+  // 코드 안에 '</script'가 있으면 HTML이 거기서 끊기므로 같은 뜻의 '<\/script'로 바꾼다.
+  const js = text(jsPath).replace(/<\/(script)/gi, '<\\/$1');
+  // '<!--'는 스크립트 안의 '</script>' 처리를 바꿀 수 있어 들어 있으면 만들지 않는다(현재 빌드에는 없음).
+  if (js.includes('<!--')) throw new Error('플레이어 코드에 HTML 주석 표시가 있어 한 파일로 만들 수 없습니다. ZIP으로 내보내 주세요.');
+  const css = cssPaths.map(text).join('\n').replace(/<\/(style)/gi, '<\\/$1');
+
+  const slug = lessonSlug(manifest);
+  const assets: Record<string, string> = {};
+  const data: Record<string, string> = {};
+  const used = new Set(manifest.steps.map(s => s.assetId).filter(Boolean));
+  for (const assetId of used) {
+    const path = manifest.assets[assetId];
+    const blob = getImage(assetId);
+    if (!path || !blob) throw new Error(`이미지를 찾을 수 없습니다: ${assetId}`);
+    const fileName = `assets/${path.split('/').pop()!}`;
+    assets[assetId] = fileName;
+    data[fileName] = await blobToDataUrl(blob);
+  }
+  const published = validateManifest({ ...manifest, id: slug, assets });
+  // JSON 안의 '<'를 \u003c로 바꿔 </script> 같은 글자가 HTML을 끊지 못하게 한다.
+  const lesson = JSON.stringify({ manifest: published, files: data }).replace(/</g, '\\u003c');
+
+  const csp = [
+    "default-src 'none'", `script-src '${await sha256Base64(js)}'`, "style-src 'unsafe-inline'", 'img-src data:', 'font-src data:',
+    "connect-src 'none'", 'frame-src https: http:', "base-uri 'none'", "form-action 'none'", "object-src 'none'",
+  ].join('; ');
+  const favicon = files['favicon.svg'] ? `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,${bytesToBase64(files['favicon.svg'])}">` : '';
+  const html = `<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="${csp}">
+${favicon}
+<title>${escapeHtml(manifest.title)}</title>
+<!-- 실습 녹화기로 만든 학생용 실습입니다. 이 파일을 더블클릭하면 브라우저에서 바로 열립니다. 가림이 적용된 이미지만 들어 있습니다. -->
+<style>${css}</style>
+<script type="application/json" id="walksim-lesson">${lesson}</script>
+</head>
+<body>
+<div id="root"></div>
+<script type="module">${js}</script>
+</body>
+</html>
+`;
+  return new Blob([html], { type: 'text/html;charset=utf-8' });
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(r.error ?? new Error('이미지를 읽지 못했습니다.'));
+    r.readAsDataURL(blob);
+  });
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+async function sha256Base64(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return `sha256-${bytesToBase64(new Uint8Array(digest))}`;
+}
+
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }

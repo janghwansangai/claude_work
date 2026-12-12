@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Annotation, Rect } from '@walksim/shared';
-import { dataUrlToBlob } from '../imaging';
+import { dataUrlToBlob, type Mask } from '../imaging';
 import { draftInstruction, newId, type CapturePayload, type CaptureTarget, type RecordedAction, type Viewport } from '../project';
 import { clearPending, deletePending, loadPending, savePending, updatePendingMeta, type PendingMeta } from '../storage/pendingStore';
 
@@ -17,7 +17,7 @@ export interface InboxItem {
   target: CaptureTarget | null;
   action: RecordedAction | null;
   source: 'browser' | 'desktop';
-  masks: Rect[];
+  masks: Mask[];
   suggestedCount: number;
   instruction: string;
   timestamp: number;

@@ -3,7 +3,7 @@ const bar = document.getElementById('bar')!;
 const label = document.getElementById('label')!;
 const pause = document.getElementById('pause')!;
 const mod = walksimUI.platform === 'darwin' ? '⌘' : 'Ctrl';
-document.getElementById('hint')!.textContent = `${mod}+Shift+F8 일시정지 · F9 중지`;
+document.getElementById('hint')!.textContent = `${mod}+Shift+F7 캡처 · F8 일시정지 · F9 중지`;
 
 walksimUI.on('toolbar:state', (s: { recording: boolean; paused: boolean; count: number }) => {
   bar.classList.toggle('paused', s.paused);
@@ -11,4 +11,5 @@ walksimUI.on('toolbar:state', (s: { recording: boolean; paused: boolean; count: 
   pause.textContent = s.paused ? '계속' : '일시정지';
 });
 pause.addEventListener('click', () => walksimUI.send('toolbar:pause'));
+document.getElementById('shot')!.addEventListener('click', () => walksimUI.send('toolbar:shot'));
 document.getElementById('stop')!.addEventListener('click', () => walksimUI.send('toolbar:stop'));

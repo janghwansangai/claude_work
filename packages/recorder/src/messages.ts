@@ -23,7 +23,7 @@ export interface PageSettledMessage {
 
 // 기록하는 것은 동작의 "종류"뿐이다. 입력한 글자·값은 담지 않는다(단축키는 조합 이름만).
 export interface RecordedAction {
-  kind: 'click' | 'double' | 'right' | 'drag' | 'type' | 'key';
+  kind: 'click' | 'double' | 'right' | 'drag' | 'type' | 'key' | 'show'; // show: 수동 캡처(클릭 없이 보여 줄 화면)
   to?: Rect;
   keys?: string;
   inputType?: string;
@@ -47,7 +47,7 @@ export interface CapturePayload {
   viewport: Viewport;
   target: TargetInfo | null;
   suggestedMasks: Rect[];
-  action: RecordedAction | null; // null: 녹화 종료 화면
+  action: RecordedAction | null; // null: 녹화 종료 화면, { kind: 'show' }: 수동 캡처
   timestamp: number;
   pageUrl?: string;
 }

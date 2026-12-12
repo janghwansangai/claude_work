@@ -1,6 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { Annotation, Rect } from '@walksim/shared';
 import type { CaptureTarget, RecordedAction, Viewport } from '../project';
+import type { Mask } from '../imaging';
 
 // 검수 전 캡처 임시 보관함.
 // 원본 캡처는 개인정보가 담겼을 수 있으므로(PRD §7.2) 평문으로 저장하지 않는다.
@@ -17,7 +18,7 @@ export interface PendingMeta {
   target: CaptureTarget | null;
   action: RecordedAction | null;
   source: 'browser' | 'desktop';
-  masks: Rect[];
+  masks: Mask[];
   suggestedCount: number;
   instruction: string;
   timestamp: number;

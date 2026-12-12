@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { DEFAULT_ANNOTATION_COLOR, nextBadgeNumber } from '@walksim/shared';
+import { nextBadgeNumber } from '@walksim/shared';
 import type { InboxItem, InboxPatch } from '../inbox/useInbox';
 import { SceneCanvas, isMarkTool, type DrawTool } from './SceneCanvas';
 import { ToolToggle } from './ToolToggle';
-import { EmphasisToggle, LinkField, MarkTools } from './EditTools';
+import { EmphasisToggle, LinkField, MarkTools, useMarkStyle } from './EditTools';
 import { captureShapes, captureTools } from './shapes';
 import { STEP_KIND_LABEL } from '../project';
+import { blurMask, isBlur } from '../imaging';
 
 interface Props {
   item: InboxItem;
@@ -23,6 +24,7 @@ interface Props {
 function recordedLabel(item: InboxItem): string {
   const a = item.action;
   if (a?.kind === 'key') return `${STEP_KIND_LABEL.key} ${a.keys}`;
+  if (a?.kind === 'show') return '안내 화면(수동 캡처) — 학생은 ‘다음 →’을 눌러 넘어갑니다';
   if (!item.rect) return STEP_KIND_LABEL.end;
   if (a?.kind === 'type') return a.inputType === 'password' ? '비밀번호 입력(연습용 비밀번호로 대체)' : STEP_KIND_LABEL.input;
   if (a?.kind === 'scroll') return STEP_KIND_LABEL.scroll;
@@ -32,10 +34,13 @@ function recordedLabel(item: InboxItem): string {
 
 // 원본 캡처를 교사가 검수·가림 처리하는 화면. 승인해야만 마스킹이 구워진 이미지가 저장된다.
 export function InboxReview({ item, position, total, busy, emphasis, onToggleEmphasis, onChange, onApprove, onDiscard, onDuplicate }: Props) {
-  const [tool, setTool] = useState<DrawTool>('mask');
-  const [color, setColor] = useState(DEFAULT_ANNOTATION_COLOR);
+  const [style, setStyle] = useMarkStyle();
+  const { color, textSize } = style;
+  const [tool, setToolState] = useState<DrawTool>(style.maskTool);
   const [badge, setBadge] = useState<number | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  // 가림 방식(검은 상자/흐림)을 고르면 다음 장면에서도 그 도구로 시작한다
+  const setTool = (t: DrawTool) => { setToolState(t); if (t === 'mask' || t === 'blur') setStyle({ maskTool: t }); };
   const badgeNumber = badge ?? nextBadgeNumber(item.annotations);
 
   return (
@@ -81,7 +86,9 @@ export function InboxReview({ item, position, total, busy, emphasis, onToggleEmp
         tool={tool}
         onTool={setTool}
         color={color}
-        onColor={setColor}
+        onColor={c => setStyle({ color: c })}
+        textSize={textSize}
+        onTextSize={n => setStyle({ textSize: n })}
         badgeNumber={badgeNumber}
         onBadgeNumber={setBadge}
         count={item.annotations.length}
@@ -94,6 +101,7 @@ export function InboxReview({ item, position, total, busy, emphasis, onToggleEmp
         shapes={captureShapes(item.rect, item.action, item.targets, i => onChange({ targets: item.targets.filter((_, j) => j !== i) }))}
         tool={tool}
         color={color}
+        textSize={textSize}
         badgeNumber={badgeNumber}
         emphasis={emphasis}
         annotations={item.annotations}
@@ -104,6 +112,7 @@ export function InboxReview({ item, position, total, busy, emphasis, onToggleEmp
         onRemoveAnnotation={id => onChange({ annotations: item.annotations.filter(a => a.id !== id) })}
         onDraw={rect => {
           if (tool === 'mask') onChange({ masks: [...item.masks, rect] });
+          else if (tool === 'blur') onChange({ masks: [...item.masks, blurMask(rect)] });
           else if (tool === 'target' && item.action) onChange({ action: { ...item.action, to: rect } });
           else if (tool === 'button') onChange({ targets: [...item.targets, rect] });
           else if (!isMarkTool(tool)) onChange({ rect });
@@ -111,10 +120,11 @@ export function InboxReview({ item, position, total, busy, emphasis, onToggleEmp
         onRemoveMask={i => onChange({ masks: item.masks.filter((_, j) => j !== i) })}
       />
       <p className="text-xs text-gray-500 -mt-2">
-        가림 상자 {item.masks.length}개 · 가림 상자·추가 버튼에 마우스를 올리면 × 로 지울 수 있습니다.
+        가림 상자 {item.masks.filter(m => !isBlur(m)).length}개{item.masks.some(isBlur) ? ` · 흐림 ${item.masks.filter(isBlur).length}개` : ''} · 가림·추가 버튼에 마우스를 올리면 × 로 지울 수 있습니다.
+        {tool === 'blur' && ' 흐림은 승인할 때 모자이크+흐림으로 이미지에 구워져 글자를 읽을 수 없게 됩니다. 아주 민감한 정보는 검은 상자를 권장합니다.'}
         {' 기록된 동작: '}
         <b>{recordedLabel(item)}</b>
-        {item.rect ? '' : item.action?.kind === 'key' ? '' : ' (녹화 마지막 화면 → 종료 단계)'}
+        {item.rect ? '' : item.action?.kind === 'key' || item.action?.kind === 'show' ? '' : ' (녹화 마지막 화면 → 종료 단계)'}
         {tool === 'button' && ' — 학생이 눌러야 할 버튼을 순서대로 드래그하세요. 화면에 1, 2, 3… 번호가 붙습니다.'}
       </p>
 

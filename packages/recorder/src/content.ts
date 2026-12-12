@@ -285,7 +285,11 @@ function start() {
   document.addEventListener('visibilitychange', onVisibility);
   changed(); // 녹화 시작 시점의 화면도 캡처
 
-  const onMessage = (msg: { action?: string }) => { if (msg?.action === 'STOP_CONTENT') stop(); };
+  // 수동 캡처: 지금 화면의 크기·개인정보 후보·주소만 돌려준다(입력값은 담지 않는다).
+  const onMessage = (msg: { action?: string }, _sender: unknown, reply: (r: unknown) => void) => {
+    if (msg?.action === 'STOP_CONTENT') stop();
+    if (msg?.action === 'SCAN_NOW') reply({ viewport: viewport(), suggestedMasks: detectSensitiveRects(), pageUrl: pageUrl() });
+  };
   chrome.runtime.onMessage.addListener(onMessage);
 
   function stop() {

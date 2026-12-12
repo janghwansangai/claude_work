@@ -3,6 +3,7 @@ import { APP_AUTHOR, bugReportUrl } from '@walksim/shared/feedback';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const startBtn = $<HTMLButtonElement>('start-btn');
 const stopBtn = $<HTMLButtonElement>('stop-btn');
+const shotBtn = $<HTMLButtonElement>('shot-btn');
 const editorBtn = $<HTMLButtonElement>('editor-btn');
 const dummyCheck = $<HTMLInputElement>('dummy-check');
 const statusEl = $('status');
@@ -13,10 +14,11 @@ function render(recordingTabId: number | null) {
   const recordingHere = recordingTabId !== null && recordingTabId === currentTabId;
   startBtn.hidden = recordingHere;
   stopBtn.hidden = !recordingHere;
+  shotBtn.hidden = !recordingHere;
   $('prep').hidden = recordingHere;
   startBtn.disabled = !dummyCheck.checked;
   startBtn.textContent = recordingTabId !== null && !recordingHere ? '이 탭으로 녹화 옮기기' : '이 탭 녹화 시작';
-  statusEl.textContent = recordingHere ? '● 녹화 중 — 화면을 클릭하면 에디터 검수함으로 전달됩니다.' : '';
+  statusEl.textContent = recordingHere ? '● 녹화 중 — 화면을 클릭하면 에디터 검수함으로 전달됩니다. 클릭 없이 보여 줄 화면은 ‘지금 화면 캡처’(Alt+Shift+S).' : '';
 }
 
 async function refresh() {
@@ -44,6 +46,12 @@ stopBtn.addEventListener('click', async () => {
   await chrome.runtime.sendMessage({ action: 'STOP_RECORDING' });
   await refresh();
   statusEl.textContent = '녹화를 마쳤습니다. 에디터 검수함에서 확인하세요.';
+});
+
+shotBtn.addEventListener('click', async () => {
+  // 팝업은 캡처에 찍히지 않지만, 화면을 가리지 않도록 먼저 닫고 백그라운드에서 찍는다.
+  chrome.runtime.sendMessage({ action: 'MANUAL_CAPTURE' }).catch(() => {});
+  setTimeout(() => window.close(), 60);
 });
 
 editorBtn.addEventListener('click', () => chrome.runtime.sendMessage({ action: 'OPEN_EDITOR' }));

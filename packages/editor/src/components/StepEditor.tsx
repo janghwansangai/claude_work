@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DEFAULT_ANNOTATION_COLOR, formatKeyCombo, nextBadgeNumber, normalizeKeyCombo, type ClickAction, type Manifest, type Rect, type Step } from '@walksim/shared';
+import { formatKeyCombo, nextBadgeNumber, normalizeKeyCombo, type ClickAction, type Manifest, type Rect, type Step } from '@walksim/shared';
 import type { StoredImage } from '../storage/useProject';
 import {
   STEP_KIND_LABEL, convertStep, isReservedShortcut, moveHotspot, removeHotspot, setHotspotAction, stepKind, updateHotspots,
@@ -7,8 +7,9 @@ import {
 } from '../project';
 import { SceneCanvas, isMarkTool, type DrawTool } from './SceneCanvas';
 import { ToolToggle } from './ToolToggle';
-import { EmphasisToggle, LinkField, MarkTools } from './EditTools';
+import { EmphasisToggle, LinkField, MarkTools, useMarkStyle } from './EditTools';
 import { stepShapes, stepTools } from './shapes';
+import { blurMask, isBlur, type Mask } from '../imaging';
 
 /** key가 같으면(예: 같은 칸에 글자 입력) 되돌리기 기록을 하나로 묶는다. */
 type Update = (updater: (step: Step) => Step, key?: string) => void;
@@ -22,7 +23,7 @@ interface Props {
   onToggleEmphasis: (on: boolean) => void;
   onUpdate: Update;
   onSetRect: (role: RectRole, rect: Rect | undefined) => void;
-  onApplyMasks: (masks: Rect[]) => Promise<void>;
+  onApplyMasks: (masks: Mask[]) => Promise<void>;
   onDuplicate: () => void;
   onDelete: () => void;
 }
@@ -41,9 +42,10 @@ const KIND_HELP: Record<StepKind, string> = {
 
 export function StepEditor({ manifest, step, index, image, emphasis, onToggleEmphasis, onUpdate, onSetRect, onApplyMasks, onDuplicate, onDelete }: Props) {
   const [tool, setTool] = useState<DrawTool>('primary');
-  const [pendingMasks, setPendingMasks] = useState<Rect[]>([]);
+  const [pendingMasks, setPendingMasks] = useState<Mask[]>([]);
   const [applying, setApplying] = useState(false);
-  const [color, setColor] = useState(DEFAULT_ANNOTATION_COLOR);
+  const [style, setStyle] = useMarkStyle();
+  const { color, textSize } = style;
   const [badge, setBadge] = useState<number | null>(null);
   const annotations = step.annotations ?? [];
   const badgeNumber = badge ?? nextBadgeNumber(annotations);
@@ -64,6 +66,7 @@ export function StepEditor({ manifest, step, index, image, emphasis, onToggleEmp
 
   const onDraw = (rect: Rect) => {
     if (tool === 'mask') setPendingMasks([...pendingMasks, rect]);
+    else if (tool === 'blur') setPendingMasks([...pendingMasks, blurMask(rect)]);
     else if (tool === 'button') onSetRect('addHotspot', rect);
     else if (!isMarkTool(tool)) onSetRect(tool === 'target' ? 'target' : tool === 'zoom' ? 'zoom' : 'primary', rect);
   };
@@ -141,7 +144,9 @@ export function StepEditor({ manifest, step, index, image, emphasis, onToggleEmp
         tool={tool}
         onTool={setTool}
         color={color}
-        onColor={setColor}
+        onColor={c => setStyle({ color: c })}
+        textSize={textSize}
+        onTextSize={n => setStyle({ textSize: n })}
         badgeNumber={badgeNumber}
         onBadgeNumber={setBadge}
         count={annotations.length}
@@ -154,6 +159,7 @@ export function StepEditor({ manifest, step, index, image, emphasis, onToggleEmp
         shapes={stepShapes(step, i => onUpdate(s => removeHotspot(s, i)))}
         tool={tool}
         color={color}
+        textSize={textSize}
         badgeNumber={badgeNumber}
         emphasis={emphasis}
         annotations={annotations}
@@ -174,7 +180,7 @@ export function StepEditor({ manifest, step, index, image, emphasis, onToggleEmp
 
       {pendingMasks.length > 0 && (
         <div className="flex items-center justify-between bg-gray-50 border rounded px-3 py-2 text-sm">
-          <span>새 가림 상자 {pendingMasks.length}개 — 적용하면 이미지에 영구히 구워집니다(되돌릴 수 없음).</span>
+          <span>새 가림 {pendingMasks.filter(m => !isBlur(m)).length ? `상자 ${pendingMasks.filter(m => !isBlur(m)).length}개` : ''}{pendingMasks.some(isBlur) && pendingMasks.some(m => !isBlur(m)) ? ' · ' : ''}{pendingMasks.some(isBlur) ? `흐림 ${pendingMasks.filter(isBlur).length}개` : ''} — 적용하면 이미지에 영구히 구워집니다(되돌릴 수 없음).</span>
           <div className="flex gap-2">
             <button type="button" onClick={() => setPendingMasks([])} className="px-3 py-1 rounded border text-gray-600">취소</button>
             <button type="button" onClick={applyMasks} disabled={applying} className="px-3 py-1 rounded bg-gray-900 text-white disabled:opacity-50">

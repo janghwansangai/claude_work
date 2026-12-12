@@ -16,7 +16,7 @@ export interface CaptureTarget {
 
 // 레코더가 기록한 동작 종류. 입력값·키 입력 내용은 절대 담지 않는다(단축키 조합 이름만).
 export interface RecordedAction {
-  kind: 'click' | 'double' | 'right' | 'drag' | 'type' | 'key' | 'scroll';
+  kind: 'click' | 'double' | 'right' | 'drag' | 'type' | 'key' | 'scroll' | 'show'; // show: 수동 캡처(클릭 없이 보여 줄 화면)
   to?: Rect;          // drag: 놓은 곳
   direction?: 'up' | 'down' | 'left' | 'right'; // scroll
   keys?: string;      // key: "Ctrl+S" 형태
@@ -99,7 +99,7 @@ export function cleanPageUrl(value: unknown): string | undefined {
   return `${url.origin}${url.pathname}`.slice(0, 2048);
 }
 
-const ACTION_KINDS = new Set(['click', 'double', 'right', 'drag', 'type', 'key', 'scroll']);
+const ACTION_KINDS = new Set(['click', 'double', 'right', 'drag', 'type', 'key', 'scroll', 'show']);
 const DIRECTIONS = new Set(['up', 'down', 'left', 'right']);
 
 function parseAction(value: unknown): RecordedAction | null {
@@ -127,6 +127,7 @@ export function draftInstruction(capture: Pick<CapturePayload, 'rect' | 'target'
   const label = capture.target?.label;
   const it = label ? `‘${label}’을(를)` : '표시된 곳을';
   if (action?.kind === 'key') return `${action.keys} 키를 누르세요.`;
+  if (action?.kind === 'show') return '화면을 확인한 뒤 ‘다음’을 누르세요.';
   if (action?.kind === 'type' && !capture.rect) return '입력칸에 입력하세요.';
   if (!capture.rect) return '실습을 완료했습니다.';
   switch (action?.kind) {
@@ -154,6 +155,8 @@ export interface NewStepInput {
   url?: string;
 }
 
+export const NEXT_LABEL = '다음 →';
+
 // 기록된 동작을 단계로 바꾼다. 다음 단계 연결은 비워 두고 appendStep이 이어 준다.
 function stepFromCapture(input: NewStepInput): Step {
   const base = {
@@ -163,6 +166,8 @@ function stepFromCapture(input: NewStepInput): Step {
   };
   const { action, rect } = input;
   if (action?.kind === 'key' && action.keys) return { ...base, type: 'key', keys: [action.keys], nextStepId: '' };
+  // 수동 캡처: 학생은 화면을 보고 ‘다음 →’을 눌러 넘어간다(선택지 하나짜리 단계)
+  if (action?.kind === 'show') return { ...base, type: 'choice', choices: [{ label: NEXT_LABEL, nextStepId: '' }] };
   if (action?.kind === 'type' && !rect) {
     return { ...base, type: 'input', nextStepId: '', input: { mode: 'text', placeholder: input.placeholder, acceptedValues: [], storeInput: false } };
   }

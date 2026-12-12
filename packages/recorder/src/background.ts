@@ -134,6 +134,25 @@ async function stopRecording() {
   }
 }
 
+// 수동 캡처: 클릭 없이 보여 줄 화면(팝업·완료 화면·안내문)을 지금 바로 한 장면으로 보낸다.
+async function manualCapture(): Promise<{ ok: boolean; error?: string }> {
+  const { recordingTabId } = await getState();
+  if (recordingTabId === undefined) return { ok: false, error: '녹화 중일 때만 캡처할 수 있습니다.' };
+  const scan = await chrome.tabs.sendMessage(recordingTabId, { action: 'SCAN_NOW' })
+    .catch(() => null) as { viewport: Viewport; suggestedMasks: Rect[]; pageUrl?: string } | null;
+  const last = latestFrame(recordingTabId);
+  const image = await captureTab(recordingTabId);
+  const viewport = scan?.viewport ?? last?.viewport;
+  if (!image || !viewport) return { ok: false, error: '녹화 중인 탭이 화면에 보일 때 캡처할 수 있습니다.' };
+  await deliver({
+    image, rect: null, viewport, target: null, suggestedMasks: scan?.suggestedMasks ?? last?.suggestedMasks ?? [],
+    action: { kind: 'show' }, timestamp: Date.now(), pageUrl: scan?.pageUrl ?? last?.pageUrl,
+  });
+  setBadge(recordingTabId, '📸', '#2563eb');
+  setTimeout(() => setBadge(recordingTabId, 'REC'), 900);
+  return { ok: true };
+}
+
 async function onPageSettled(tabId: number, msg: PageSettledMessage) {
   const image = await captureTab(tabId);
   if (image) {
@@ -168,6 +187,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   switch (msg?.action) {
     case 'START_RECORDING':
       startRecording(msg.tabId).then(sendResponse);
+      return true;
+    case 'MANUAL_CAPTURE':
+      manualCapture().then(sendResponse);
       return true;
     case 'STOP_RECORDING':
       stopRecording().then(() => sendResponse({ ok: true }));
@@ -225,4 +247,9 @@ chrome.tabs.onRemoved.addListener(async tabId => {
   const { recordingTabId, devEditorTabId } = await getState();
   if (tabId === recordingTabId) { await chrome.storage.session.remove('recordingTabId'); frames = []; }
   if (tabId === devEditorTabId) await chrome.storage.session.remove('devEditorTabId');
+});
+
+// 단축키(기본 Alt+Shift+S, chrome://extensions/shortcuts 에서 바꿀 수 있음): 지금 화면 캡처
+chrome.commands?.onCommand.addListener(command => {
+  if (command === 'manual-capture') void manualCapture();
 });

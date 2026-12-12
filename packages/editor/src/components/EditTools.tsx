@@ -1,17 +1,48 @@
 import { useEffect, useState } from 'react';
-import { ANNOTATION_COLORS, DEFAULT_HIGHLIGHT_COLOR, isLinkUrl } from '@walksim/shared';
+import { ANNOTATION_COLORS, DEFAULT_ANNOTATION_COLOR, DEFAULT_HIGHLIGHT_COLOR, isLinkUrl } from '@walksim/shared';
 import { MARK_TOOLS, isMarkTool, type DrawTool } from './SceneCanvas';
 
 const COLOR_NAME: Record<string, string> = {
   '#ef4444': '빨강', '#f59e0b': '주황', '#facc15': '노랑', '#2563eb': '파랑', '#16a34a': '초록', '#ffffff': '흰색', '#111827': '검정',
 };
 
-// 강조 그리기 도구: 네모·원·화살표·형광펜·그리기·글자·번호 원·지우개 + 색 + 다음 번호
-export function MarkTools({ tool, onTool, color, onColor, badgeNumber, onBadgeNumber, count, onClearAll }: {
+// 강조 그리기 기본 스타일(마지막으로 고른 색·글자 크기·가림 방식)을 이 컴퓨터에 기억한다.
+export interface MarkStyle { color: string; textSize: number; maskTool: 'mask' | 'blur' }
+const STYLE_KEY = 'walksim-mark-style';
+export const TEXT_SIZES: { value: number; label: string }[] = [
+  { value: 0.8, label: '작게' }, { value: 1, label: '보통' }, { value: 1.4, label: '크게' }, { value: 2, label: '아주 크게' },
+];
+function loadMarkStyle(): MarkStyle {
+  const base: MarkStyle = { color: DEFAULT_ANNOTATION_COLOR, textSize: 1, maskTool: 'mask' };
+  try {
+    const s = JSON.parse(localStorage.getItem(STYLE_KEY) ?? '{}') as Partial<MarkStyle>;
+    return {
+      color: (ANNOTATION_COLORS as readonly string[]).includes(s.color ?? '') ? s.color! : base.color,
+      textSize: TEXT_SIZES.some(t => t.value === s.textSize) ? s.textSize! : base.textSize,
+      maskTool: s.maskTool === 'blur' ? 'blur' : 'mask',
+    };
+  } catch {
+    return base;
+  }
+}
+export function useMarkStyle(): [MarkStyle, (patch: Partial<MarkStyle>) => void] {
+  const [style, setStyle] = useState(loadMarkStyle);
+  const update = (patch: Partial<MarkStyle>) => setStyle(prev => {
+    const next = { ...prev, ...patch };
+    try { localStorage.setItem(STYLE_KEY, JSON.stringify(next)); } catch { /* 저장 못 해도 이번 화면에서는 쓴다 */ }
+    return next;
+  });
+  return [style, update];
+}
+
+// 강조 그리기 도구: 네모·원·화살표·형광펜·그리기·글자·번호 원·지우개 + 색 + 글자 크기 + 다음 번호
+export function MarkTools({ tool, onTool, color, onColor, textSize = 1, onTextSize, badgeNumber, onBadgeNumber, count, onClearAll }: {
   tool: DrawTool;
   onTool: (t: DrawTool) => void;
   color: string;
   onColor: (c: string) => void;
+  textSize?: number;
+  onTextSize?: (n: number) => void;
   badgeNumber: number;
   onBadgeNumber: (n: number) => void;
   count: number;
@@ -54,6 +85,22 @@ export function MarkTools({ tool, onTool, color, onColor, badgeNumber, onBadgeNu
           ))}
         </div>
       )}
+      {tool === 'text' && onTextSize && (
+        <div role="radiogroup" aria-label="글자 크기" className="flex gap-1 ml-1">
+          {TEXT_SIZES.map(t => (
+            <button
+              key={t.value}
+              type="button"
+              role="radio"
+              aria-checked={textSize === t.value}
+              onClick={() => onTextSize(t.value)}
+              className={`px-2 py-0.5 rounded text-xs border ${textSize === t.value ? 'bg-gray-800 text-white border-gray-800' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100'}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
       {tool === 'badge' && (
         <label className="flex items-center gap-1 text-xs text-gray-600 ml-1">
           다음 번호
@@ -76,7 +123,7 @@ export function MarkTools({ tool, onTool, color, onColor, badgeNumber, onBadgeNu
         {tool === 'text' ? '글자를 넣을 곳을 클릭하고 입력한 뒤 Enter.'
           : tool === 'badge' ? '누를 순서대로 클릭하면 ①②③… 번호 원이 차례로 놓입니다.'
           : tool === 'erase' ? '지울 강조 표시를 클릭하세요.'
-          : isMarkTool(tool) ? '드래그해서 그립니다. 학생 화면에도 그대로 보이며(평가 모드 제외) 이미지에는 굽지 않습니다.'
+          : isMarkTool(tool) ? '드래그해서 그립니다. 학생 화면에도 그대로 보이며(평가 모드 제외) 이미지에는 굽지 않습니다. 고른 색·글자 크기는 다음에도 기억합니다.'
           : '되돌리기 Ctrl/⌘+Z · 다시 실행 Ctrl/⌘+Shift+Z'}
       </p>
     </div>

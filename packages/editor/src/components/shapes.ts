@@ -51,7 +51,7 @@ export function captureShapes(rect: Rect | null, action: RecordedAction | null, 
 }
 
 export function stepTools(step: Step, maskLabel: string): ToolOption[] {
-  const tools: ToolOption[] = [{ value: 'mask', label: maskLabel }];
+  const tools: ToolOption[] = [{ value: 'mask', label: maskLabel }, { value: 'blur', label: '흐리게 가리기' }];
   const primary = step.type === 'click' ? (step.hotspots[0] ? PRIMARY_LABEL[step.hotspots[0].action ?? 'click'] : '클릭 영역') : PRIMARY_LABEL[step.type];
   if (primary) tools.push({ value: 'primary', label: `${primary} 지정` });
   if (step.type === 'click' && step.hotspots.length > 0) tools.push({ value: 'button', label: '버튼 추가(순서대로)' });
@@ -61,7 +61,7 @@ export function stepTools(step: Step, maskLabel: string): ToolOption[] {
 }
 
 export function captureTools(rect: Rect | null, action: RecordedAction | null): ToolOption[] {
-  const tools: ToolOption[] = [{ value: 'mask', label: '가림 상자 그리기' }];
+  const tools: ToolOption[] = [{ value: 'mask', label: '가림 상자 그리기' }, { value: 'blur', label: '흐리게 가리기' }];
   if (!rect) return tools;
   const kind = action?.kind ?? 'click';
   tools.push({ value: 'primary', label: `${PRIMARY_LABEL[kind] ?? '클릭 영역'} 지정` });

@@ -1,13 +1,13 @@
 import { createElement, useLayoutEffect, useRef, useState } from 'react';
 import { annotationBounds, annotationPrims, type Annotation, type Rect } from '@walksim/shared';
-import { MASK_COLOR } from '../imaging';
+import { MASK_COLOR, isBlur, type Mask } from '../imaging';
 import { newId } from '../project';
 
 // 장면 편집 표면: 이미지 위에 드래그로 영역(가림·클릭 영역·버튼·확대)을 지정하고,
 // 강조 표시(네모·원·화살표·형광펜·펜·글자·번호 원)를 그린다. 좌표는 이미지 기준 0~1로 정규화한다.
 // 컨테이너를 이미지 비율과 똑같이 맞추므로 letterbox 여백 때문에 좌표가 어긋나지 않는다.
 
-export type AreaTool = 'mask' | 'primary' | 'target' | 'zoom' | 'button';
+export type AreaTool = 'mask' | 'blur' | 'primary' | 'target' | 'zoom' | 'button';
 export type MarkTool = 'box' | 'ellipse' | 'arrow' | 'highlight' | 'pen' | 'text' | 'badge' | 'erase';
 export type DrawTool = AreaTool | MarkTool;
 
@@ -39,6 +39,7 @@ const SHAPE_TAG: Record<ShapeKind, string> = {
 };
 const AREA_DRAFT: Record<AreaTool, string> = {
   mask: 'border-red-500 bg-gray-900/70',
+  blur: 'border-red-500 bg-white/30 backdrop-blur-md',
   primary: 'border-blue-500 bg-blue-500/20',
   button: 'border-blue-500 bg-blue-500/20',
   target: 'border-green-500 bg-green-500/20',
@@ -47,7 +48,7 @@ const AREA_DRAFT: Record<AreaTool, string> = {
 
 interface Props {
   src: string | null;
-  masks: Rect[];
+  masks: Mask[];
   shapes: Shape[];
   tool: DrawTool;
   onDraw: (rect: Rect) => void;            // 영역 도구로 그린 사각형
@@ -56,6 +57,7 @@ interface Props {
   onAddAnnotation?: (a: Annotation) => void;
   onRemoveAnnotation?: (id: string) => void;
   color?: string;
+  textSize?: number;                      // 글자 강조 크기(1 = 보통)
   badgeNumber?: number;
   emphasis?: boolean;                      // 강조하기 미리보기
   emptyText?: string;
@@ -81,7 +83,7 @@ export function AnnotationSvg({ annotations, width, height }: { annotations: Ann
 
 export function SceneCanvas({
   src, masks, shapes, tool, onDraw, onRemoveMask, annotations = [], onAddAnnotation, onRemoveAnnotation,
-  color = '#ef4444', badgeNumber = 1, emphasis, emptyText,
+  color = '#ef4444', textSize = 1, badgeNumber = 1, emphasis, emptyText,
 }: Props) {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const [aspect, setAspect] = useState(16 / 9);
@@ -104,7 +106,7 @@ export function SceneCanvas({
   };
 
   const commitText = () => {
-    if (textAt && text.trim()) onAddAnnotation?.({ id: newId('a'), kind: 'text', at: [r4(textAt.x), r4(textAt.y)], text: text.trim().slice(0, 200), color });
+    if (textAt && text.trim()) onAddAnnotation?.({ id: newId('a'), kind: 'text', at: [r4(textAt.x), r4(textAt.y)], text: text.trim().slice(0, 200), color, ...(textSize !== 1 ? { size: textSize } : {}) });
     setTextAt(null);
     setText('');
   };
@@ -201,9 +203,18 @@ export function SceneCanvas({
         }}
       >
         {masks.map((m, i) => (
-          <div key={i} className="absolute group" style={{ left: pct(m[0]), top: pct(m[1]), width: pct(m[2]), height: pct(m[3]), background: MASK_COLOR }}>
-            {onRemoveMask && <RemoveButton label={`가림 ${i + 1} 해제`} title="가림 해제" onClick={() => onRemoveMask(i)} />}
-          </div>
+          isBlur(m) ? (
+            // 흐림 미리보기: 실제로는 승인할 때 모자이크+흐림으로 픽셀에 굽는다
+            <div key={i} className="absolute group backdrop-blur-xl bg-white/25 border border-dashed border-white/80" data-testid="mask-blur"
+              style={{ left: pct(m[0]), top: pct(m[1]), width: pct(m[2]), height: pct(m[3]) }}>
+              <span className="absolute left-0.5 top-0.5 text-[9px] leading-3 px-0.5 rounded bg-gray-900/70 text-white pointer-events-none">흐림</span>
+              {onRemoveMask && <RemoveButton label={`흐림 ${i + 1} 해제`} title="흐림 해제" onClick={() => onRemoveMask(i)} />}
+            </div>
+          ) : (
+            <div key={i} className="absolute group" data-testid="mask-box" style={{ left: pct(m[0]), top: pct(m[1]), width: pct(m[2]), height: pct(m[3]), background: MASK_COLOR }}>
+              {onRemoveMask && <RemoveButton label={`가림 ${i + 1} 해제`} title="가림 해제" onClick={() => onRemoveMask(i)} />}
+            </div>
+          )
         ))}
 
         <AnnotationSvg annotations={preview ? [...annotations, preview] : annotations} width={size.width} height={size.height} />

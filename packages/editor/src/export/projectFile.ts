@@ -1,6 +1,6 @@
 import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate';
 import { AnnotationSchema, MAX_ANNOTATIONS, isLinkUrl, validateManifest, type Annotation, type Manifest } from '@walksim/shared';
-import { extensionForMime } from '../imaging';
+import { extensionForMime, type Mask } from '../imaging';
 import type { PendingMeta } from '../storage/pendingStore';
 
 // 편집용 프로젝트 파일(.walksim). 교사가 다른 날·다른 컴퓨터에서 이어서 편집하기 위한 것이다.
@@ -96,6 +96,8 @@ export function projectFileName(title: string): string {
 
 const isRect = (r: unknown): r is [number, number, number, number] =>
   Array.isArray(r) && r.length === 4 && r.every(n => typeof n === 'number' && Number.isFinite(n) && n >= -0.01 && n <= 1.01);
+// 가림: [x,y,w,h](검은 상자) 또는 [x,y,w,h,'blur'](흐림)
+const isMask = (r: unknown): boolean => isRect(r) || (Array.isArray(r) && r.length === 5 && r[4] === 'blur' && isRect(r.slice(0, 4)));
 
 function sanitizeMeta(value: unknown, mime: string): PendingMeta {
   const m = (value ?? {}) as Partial<PendingMeta>;
@@ -105,7 +107,7 @@ function sanitizeMeta(value: unknown, mime: string): PendingMeta {
     target: m.target && typeof m.target.tagName === 'string' ? { tagName: m.target.tagName.slice(0, 20), role: m.target.role?.slice(0, 20), label: m.target.label?.slice(0, 40) } : null,
     action: m.action && typeof m.action.kind === 'string' ? m.action : null,
     source: m.source === 'desktop' ? 'desktop' : 'browser',
-    masks: Array.isArray(m.masks) ? m.masks.filter(isRect) : [],
+    masks: Array.isArray(m.masks) ? (m.masks as unknown[]).filter(isMask).slice(0, 200) as Mask[] : [],
     suggestedCount: Number(m.suggestedCount) || 0,
     instruction: typeof m.instruction === 'string' ? m.instruction.slice(0, 500) : '',
     timestamp: Number(m.timestamp) || Date.now(),

@@ -12,7 +12,7 @@ import {
   type RecordedAction,
   type Viewport,
 } from '../project';
-import { burnMasks, extensionForMime, type EncodedImage } from '../imaging';
+import { burnMasks, extensionForMime, type EncodedImage, type Mask } from '../imaging';
 import {
   deleteProject,
   loadLastProject,
@@ -226,7 +226,7 @@ export function useProject() {
   }, [persist, setManifest, setSelectedStepId, toAssetRecord]);
 
   // 이미 승인된 단계 이미지에 가림 상자를 추가로 굽는다. 이전 이미지는 참조가 없어지면 DB에서 삭제된다.
-  const addMasksToStep = useCallback(async (stepId: string, masks: Rect[]) => {
+  const addMasksToStep = useCallback(async (stepId: string, masks: Mask[]) => {
     const step = manifestRef.current.steps.find(s => s.id === stepId);
     const source = step && blobsRef.current.get(step.assetId);
     if (!step || !source || masks.length === 0) return;

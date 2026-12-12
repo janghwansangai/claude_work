@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { validateManifest, validateManifestGraph, type Manifest } from '@walksim/shared';
-import { resolveAssetUrl, resolveManifestUrl } from './manifestUrl';
+import { embeddedAssetUrl, readEmbeddedLesson, resolveAssetUrl, resolveManifestUrl } from './manifestUrl';
 import { MODES, parseMode, type PlayMode } from './modes';
 import { Player } from './Player';
 import { loadPreview } from './preview';
@@ -40,6 +40,21 @@ function App() {
 
   useEffect(() => {
     if (isPreview) return;
+    // 한 파일(HTML) 실습이면 페이지 안에 든 실습을 바로 쓴다
+    try {
+      const embedded = readEmbeddedLesson();
+      if (embedded) {
+        const manifest = validateManifest(embedded.manifest);
+        const { errors } = validateManifestGraph(manifest);
+        if (errors.length > 0) throw new Error(`실습 구성에 문제가 있습니다: ${errors[0]}`);
+        setState({ kind: 'ready', manifest, resolveAsset: path => embeddedAssetUrl(path, embedded.files) });
+        return;
+      }
+    } catch (err) {
+      console.error(err);
+      setState({ kind: 'error', message: err instanceof Error && !('issues' in err) ? err.message : '실습 파일 형식이 올바르지 않습니다.' });
+      return;
+    }
     const manifestUrl = resolveManifestUrl();
     const controller = new AbortController();
     fetch(manifestUrl, { signal: controller.signal, credentials: 'omit' })

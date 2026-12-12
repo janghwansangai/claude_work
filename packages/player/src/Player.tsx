@@ -200,7 +200,23 @@ export function Player({ manifest, resolveAsset, mode, onExit, host, initialSpli
               </Callout>
             )}
 
-            {step.type === 'choice' && (
+            {step.type === 'choice' && step.choices.length === 1 && (
+              // 안내 화면(선택지 하나): 화면을 가리지 않도록 아래쪽 작은 카드로 보여 준다
+              <div className="absolute inset-x-0 bottom-4 flex justify-center px-4 z-20 pointer-events-none">
+                <div className="pointer-events-auto bg-white text-gray-900 rounded-xl shadow-2xl px-5 py-4 w-full max-w-lg flex items-center gap-4 motion-safe:animate-fadein">
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium">{step.instruction}</p>
+                    {showHint && step.hint && <p className="text-sm text-gray-600 mt-1">💡 {step.hint}</p>}
+                    {link && <div className="mt-1">{link}</div>}
+                  </div>
+                  <button autoFocus onClick={() => go(step.choices[0].nextStepId)} className="shrink-0 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">
+                    {step.choices[0].label}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {step.type === 'choice' && step.choices.length > 1 && (
               <CenterCard>
                 <p className="font-medium mb-3">{step.instruction}</p>
                 {showHint && step.hint && <p className="text-sm text-gray-600 mb-3">💡 {step.hint}</p>}

@@ -16,3 +16,20 @@ export function resolveAssetUrl(path: string | undefined, manifestUrl: URL): str
   const url = new URL(path, manifestUrl);
   return url.origin === manifestUrl.origin ? url.href : '';
 }
+
+// 한 파일(HTML)로 내보낸 실습: 매니페스트와 이미지(data: URL)가 페이지 안 <script type="application/json" id="walksim-lesson">에 들어 있다.
+// 더블클릭(file://)으로 열어도 네트워크 요청 없이 동작한다.
+export interface EmbeddedLesson { manifest: unknown; files: Record<string, string> }
+export function readEmbeddedLesson(doc: Document = document): EmbeddedLesson | null {
+  const el = doc.getElementById('walksim-lesson');
+  if (!el || el.getAttribute('type') !== 'application/json') return null;
+  const data = JSON.parse(el.textContent ?? '');
+  if (!data || typeof data !== 'object' || !data.manifest || typeof data.files !== 'object') throw new Error('실습 파일 형식이 올바르지 않습니다.');
+  return data as EmbeddedLesson;
+}
+/** 들어 있는 이미지(data:image/…)만 쓴다. 다른 주소로 벗어나는 경로는 쓰지 않는다. */
+export function embeddedAssetUrl(path: string | undefined, files: Record<string, string>): string {
+  if (!path) return '';
+  const v = Object.prototype.hasOwnProperty.call(files, path) ? files[path] : '';
+  return typeof v === 'string' && /^data:image\/(webp|png|jpeg|gif);base64,/.test(v) ? v : '';
+}

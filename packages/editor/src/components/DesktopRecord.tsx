@@ -16,7 +16,7 @@ export function DesktopRecord({ bridge }: { bridge: DesktopBridge }) {
         <button onClick={() => void bridge.stopRecording()} className="w-full rounded-md bg-red-600 text-white text-sm font-semibold py-2">
           ■ 녹화 중지 ({state.count}개)
         </button>
-        <p className="text-[11px] text-gray-400">{mod}+Shift+F8 일시정지 · {mod}+Shift+F9 중지</p>
+        <p className="text-[11px] text-gray-400">{mod}+Shift+F7 지금 화면 캡처 · {mod}+Shift+F8 일시정지 · {mod}+Shift+F9 중지</p>
       </div>
     );
   }
