@@ -59,7 +59,7 @@ export async function parseProjectFile(file: File): Promise<ParsedProject> {
   try {
     entries = unzipSync(new Uint8Array(await file.arrayBuffer()));
   } catch {
-    throw new Error('실습 녹화기 프로젝트 파일이 아닙니다. (학생용 ZIP이 아니라 ‘파일로 저장’한 .walksim 파일을 여세요)');
+    throw new Error('실습 녹화기 프로젝트 파일이 아닙니다. (학생용 HTML·ZIP이 아니라 ‘파일로 저장’한 .walksim 파일을 여세요)');
   }
   if (Object.keys(entries).length > MAX_FILES) throw new Error('파일이 너무 많습니다.');
   const raw = entries['project.json'];

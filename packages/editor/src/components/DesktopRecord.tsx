@@ -32,7 +32,7 @@ export function DesktopRecord({ bridge }: { bridge: DesktopBridge }) {
       >
         ● 화면 녹화 시작
       </button>
-      <p className="text-[11px] text-gray-400 leading-relaxed">윈도우·맥의 모든 프로그램을 녹화합니다. 녹화할 영역을 고른 뒤 평소처럼 조작하세요.</p>
+      <p className="text-[11px] text-gray-400 leading-relaxed">윈도우·맥의 모든 프로그램을 녹화합니다. 녹화할 영역을 고른 뒤 평소처럼 조작하세요. 클릭 없이 보여 줄 화면은 도구 막대의 📸 캡처({mod}+Shift+F7)로 저장합니다.</p>
       {message && <p className="text-xs text-red-600">{message}</p>}
     </div>
   );

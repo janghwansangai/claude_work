@@ -50,7 +50,7 @@ export function InboxReview({ item, position, total, busy, emphasis, onToggleEmp
           <p className="text-xs font-semibold text-amber-600">검수함 {position} / {total} · 아직 프로젝트에 들어가지 않음</p>
           <h2 className="text-lg font-bold text-gray-800">개인정보를 가린 뒤 승인하세요</h2>
           <p className="text-sm text-gray-500 mt-1">
-            이 원본은 이 컴퓨터에 암호화해 보관 중이며 학생용 ZIP에는 들어가지 않습니다. 승인하면 가림 상자가 픽셀에 구워진 이미지만 프로젝트에 저장되고 원본은 지워집니다.
+            이 원본은 이 컴퓨터에 암호화해 보관 중이며 학생용 파일(HTML·ZIP)에는 들어가지 않습니다. 승인하면 가림(검은 상자·흐림)이 픽셀에 구워진 이미지만 프로젝트에 저장되고 원본은 지워집니다.
           </p>
         </div>
         <div className="flex gap-2 shrink-0">
